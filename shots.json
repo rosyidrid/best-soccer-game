@@ -1,5 +1,6 @@
 [
-  { "name": "1-start.jpg", "query": "?shot=start&seed=1" },
-  { "name": "2-play.jpg", "query": "?shot=play&seed=1" },
-  { "name": "3-end.jpg", "query": "?shot=end&seed=1" }
+  { "name": "1-play.jpg", "query": "?shot=play&seed=1", "note": "cover: a Rovers striker drives at the Kestrel Bay box with the pass, through-ball and charge-aim cues on show" },
+  { "name": "2-goal.jpg", "query": "?shot=goal&seed=1", "note": "a Rovers goal: the net is beaten, the keeper dives, the crowd roars and the scoreboard reads 2-1" },
+  { "name": "3-kickoff.jpg", "query": "?shot=kickoff&seed=1", "note": "kick-off: both 4-4-2 sides in their own half, the clock at 0:00" },
+  { "name": "4-fulltime.jpg", "query": "?shot=fulltime&seed=1", "note": "full time: the result, the match stats and the rematch button" }
 ]

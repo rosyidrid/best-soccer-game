@@ -1,0 +1,3 @@
+# Local dossier output (`MAKEFUN_OUTPUT_DIR=out node main.ts`); never part of the entry.
+out/
+out2/

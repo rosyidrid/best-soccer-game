@@ -2,18 +2,315 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodger</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e0273f'/%3E%3Ctext x='16' y='24' font-size='20' font-family='Arial' font-weight='900' fill='%23fff' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<title>NINETY — a small soccer epic</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root {
+    --ink: #eef3f2;
+    --dim: #9fb0b5;
+    --panel: rgba(8, 16, 22, 0.82);
+    --panel-line: rgba(255, 255, 255, 0.13);
+    --home: #e0273f;
+    --home-soft: #ff7285;
+    --away: #2f5bff;
+    --away-soft: #8ea4ff;
+    --gold: #ffd45e;
+    --font: "Helvetica Neue", "Arial Narrow", Arial, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04080c; }
+  body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #viewport {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: radial-gradient(120% 90% at 50% 20%, #0b1a24 0%, #050a0f 55%, #020406 100%);
+  }
+  #stage {
+    position: relative; width: 1280px; height: 720px; flex: none;
+    transform: scale(var(--scale, 1)); transform-origin: center center;
+    box-shadow: 0 40px 120px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    overflow: hidden; border-radius: 6px; background: #07121a;
+  }
+  #pitch { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
+  #hud { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+
+  /* ---- brand ---- */
+  #brand {
+    position: absolute; left: 26px; top: 20px; display: flex; align-items: baseline; gap: 10px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  }
+  #brand .mark {
+    font-size: 24px; font-weight: 900; letter-spacing: 7px; line-height: 1;
+    color: #fff; font-style: italic;
+  }
+  #brand .mark b { color: var(--gold); }
+  #brand .tag { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+
+  /* ---- scoreboard ---- */
+  #scoreboard {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: stretch; height: 62px; min-width: 640px;
+    background: linear-gradient(180deg, rgba(10, 20, 27, 0.94), rgba(6, 12, 17, 0.88));
+    border: 1px solid var(--panel-line); border-radius: 12px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+    backdrop-filter: blur(8px);
+  }
+  #scoreboard .team {
+    flex: 1; display: flex; align-items: center; gap: 11px; padding: 0 18px;
+    font-size: 12px; letter-spacing: 1.8px; font-weight: 700; text-transform: uppercase;
+  }
+  #scoreboard .team.away { justify-content: flex-end; text-align: right; }
+  #scoreboard .team .name { white-space: nowrap; }
+  #scoreboard .team .score {
+    font-size: 34px; font-weight: 900; letter-spacing: 0; line-height: 1;
+    font-variant-numeric: tabular-nums; min-width: 26px; text-align: center;
+  }
+  #scoreboard .team.home .score { color: var(--home-soft); }
+  #scoreboard .team.away .score { color: var(--away-soft); }
+  #scoreboard .swatch {
+    width: 10px; height: 30px; border-radius: 3px; flex: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 6px rgba(0,0,0,0.4);
+  }
+  #scoreboard .home .swatch { background: linear-gradient(180deg, var(--home), #8f0d21); }
+  #scoreboard .away .swatch { background: linear-gradient(180deg, var(--away), #162fa8); }
+  #scoreboard .clockbox {
+    width: 132px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; border-left: 1px solid var(--panel-line); border-right: 1px solid var(--panel-line);
+    background: rgba(255, 255, 255, 0.035);
+  }
+  #scoreboard .clockbox strong {
+    font-size: 27px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; line-height: 1;
+  }
+  #scoreboard .clockbox span { font-size: 8.5px; letter-spacing: 2.4px; color: var(--dim); text-transform: uppercase; }
+
+  /* ---- goal banner ---- */
+  #banner {
+    position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
+  }
+  #banner.show { opacity: 1; }
+  #banner strong {
+    font-size: 104px; line-height: 0.92; font-weight: 900; font-style: italic; letter-spacing: 2px;
+    color: #fff; -webkit-text-stroke: 2px rgba(6, 12, 16, 0.35);
+    text-shadow: 0 6px 0 rgba(0,0,0,0.28), 0 24px 60px rgba(0,0,0,0.55), 0 0 60px var(--banner-glow, rgba(255,220,120,0.55));
+    transform: skewX(-6deg);
+  }
+  #banner span {
+    font-size: 13px; letter-spacing: 5px; text-transform: uppercase; font-weight: 700;
+    color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,0.8); padding: 5px 14px;
+    border-radius: 3px; background: rgba(4, 9, 12, 0.55);
+  }
+
+  /* ---- controlled player bar ---- */
+  #controlbar {
+    position: absolute; right: 26px; bottom: 40px;
+    display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+    background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  #controlled-name { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+  #controlled-role {
+    font-size: 9px; font-weight: 800; letter-spacing: 1px; color: #07141d; background: var(--gold);
+    border-radius: 3px; padding: 2px 5px;
+  }
+  #stamina { width: 170px; height: 9px; border-radius: 5px; background: rgba(255,255,255,0.12); overflow: hidden; position: relative; }
+  #stamina i {
+    display: block; height: 100%; width: 100%; border-radius: 5px;
+    background: linear-gradient(90deg, #45d17a, #b8e34a);
+    transition: background 0.2s ease;
+  }
+  #stamina.low i { background: linear-gradient(90deg, #e8a23a, #e85d3a); }
+  #stamina.empty i { background: #b23a3a; }
+  #stamina-label { font-size: 8px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+
+  /* ---- hints ---- */
+  #hints {
+    position: absolute; left: 24px; bottom: 38px; display: flex; flex-direction: column; gap: 4px;
+    font-size: 9px; letter-spacing: 0.35px; color: rgba(235, 245, 244, 0.78);
+    text-shadow: 0 1px 6px rgba(0,0,0,0.8); transition: opacity 0.18s ease;
+    background: rgba(7, 15, 21, 0.72); border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px; padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  #hints .row { display: flex; gap: 9px; align-items: center; flex-wrap: nowrap; }
+  #hints .chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  kbd {
+    display: inline-block; font-family: var(--font); font-size: 8px; font-weight: 800; letter-spacing: 0.3px;
+    color: #eaf2f1; background: rgba(9, 17, 23, 0.82); border: 1px solid rgba(255,255,255,0.2);
+    border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px; line-height: 1.2;
+  }
+  #hints .muted { color: rgba(235,245,244,0.42); }
+
+  #stage.overlay-open #hints,
+  #stage.overlay-open #controlbar { opacity: 0; }
+
+  /* ---- overlay screens ---- */
+  #overlay {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+    background: radial-gradient(80% 80% at 50% 45%, rgba(3, 8, 11, 0.78), rgba(2, 5, 8, 0.94));
+    opacity: 0; transition: opacity 0.22s ease;
+  }
+  #overlay.open { opacity: 1; pointer-events: auto; }
+  #overlay .panel {
+    width: 820px; max-width: 92%; padding: 30px 40px 26px;
+    background: linear-gradient(180deg, rgba(12, 23, 30, 0.985), rgba(5, 11, 16, 0.995));
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 16px;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.09);
+    text-align: center;
+  }
+  #overlay .kicker { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+  #overlay h1 {
+    margin: 0; font-size: 92px; line-height: 0.88; font-weight: 900; font-style: italic;
+    letter-spacing: 10px; text-indent: 10px;
+    background: linear-gradient(180deg, #ffffff 0%, #fff7df 45%, #ffd45e 130%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 10px 28px rgba(0,0,0,0.6));
+  }
+  #overlay h1.small { font-size: 62px; letter-spacing: 7px; text-indent: 7px; }
+  #overlay .tagline { margin: 10px 0 20px; font-size: 12px; letter-spacing: 4px; text-transform: uppercase; color: var(--dim); }
+  #overlay .teams { display: flex; align-items: center; justify-content: center; gap: 26px; margin: 16px 0 6px; }
+  #overlay .teamcard { display: flex; align-items: center; gap: 12px; }
+  #overlay .teamcard .badge {
+    width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
+    font-size: 15px; font-weight: 900; letter-spacing: 0.5px; color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 6px 16px rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.22);
+  }
+  #overlay .teamcard .who { text-align: left; }
+  #overlay .teamcard .who b { display: block; font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; }
+  #overlay .teamcard .who span { font-size: 9.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--dim); }
+  #overlay .vs { font-size: 12px; font-weight: 900; letter-spacing: 3px; color: rgba(255,255,255,0.35); }
+  #overlay .controls-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 26px;
+    margin: 20px auto 8px; max-width: 610px; text-align: left;
+    font-size: 10.5px; letter-spacing: 0.4px; color: rgba(235,245,244,0.8);
+  }
+  #overlay .controls-grid .line { display: flex; align-items: center; gap: 7px; }
+  #overlay .controls-grid .line span { color: rgba(235,245,244,0.7); }
+  #overlay .cta {
+    margin-top: 18px; font-size: 11px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--gold);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  #overlay .foot { margin-top: 10px; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(235,245,244,0.4); }
+  @keyframes pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+  /* final score / stats */
+  #overlay .finalscore {
+    display: flex; align-items: center; justify-content: center; gap: 26px; margin: 14px 0 4px;
+  }
+  #overlay .finalscore .ftteam { font-size: 17px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+  #overlay .finalscore .ftnum { font-size: 76px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  #overlay .finalscore .dash { font-size: 40px; color: rgba(255,255,255,0.3); font-weight: 300; }
+  #overlay .winner { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
+  #overlay table.stats { width: 100%; max-width: 560px; margin: 0 auto 8px; border-collapse: collapse; font-size: 11px; }
+  #overlay table.stats td { padding: 7px 6px; border-top: 1px solid rgba(255,255,255,0.08); }
+  #overlay table.stats td:first-child, #overlay table.stats td:last-child { width: 28%; font-variant-numeric: tabular-nums; }
+  #overlay table.stats td:first-child { text-align: left; }
+  #overlay table.stats td:last-child { text-align: right; }
+  #overlay table.stats td.label { text-align: center; color: var(--dim); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; }
+  #overlay .rematch {
+    margin-top: 14px; display: inline-block; pointer-events: auto; cursor: pointer;
+    font-family: var(--font); font-size: 12px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase;
+    color: #08131a; background: linear-gradient(180deg, #ffe08a, #f3b83f);
+    border: 0; border-radius: 8px; padding: 12px 30px;
+    box-shadow: 0 10px 24px rgba(243, 184, 63, 0.28), inset 0 1px 0 rgba(255,255,255,0.6);
+  }
+  #overlay .rematch:hover { filter: brightness(1.06); }
+  #overlay .hintline { margin-top: 10px; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: rgba(235,245,244,0.5); }
+
+  /* ---- touch ---- */
+  #touch { position: absolute; inset: 0; display: none; pointer-events: none; }
+  body.touch #touch { display: block; }
+  #stick {
+    position: absolute; left: 40px; bottom: 40px; width: 132px; height: 132px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.18); background: rgba(8,16,22,0.25); pointer-events: auto;
+  }
+  #stick i {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px;
+    border-radius: 50%; background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.3);
+    transform: translate(0, 0);
+  }
+  .touchbtn {
+    position: absolute; pointer-events: auto; border: 0; border-radius: 50%;
+    font-family: var(--font); font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #08131a;
+    background: rgba(255, 224, 138, 0.92); box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+  }
+  .touchbtn.pass { right: 172px; bottom: 52px; width: 64px; height: 64px; background: rgba(140, 220, 255, 0.92); }
+  .touchbtn.shoot { right: 50px; bottom: 92px; width: 82px; height: 82px; }
+  .touchbtn.slide { right: 76px; bottom: 24px; width: 60px; height: 60px; background: rgba(255, 140, 140, 0.92); }
+
+  #status {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  body.shot-mode * { animation: none !important; transition: none !important; }
+  body.touch #controlbar { display: none; }
+  body.hide-hud #brand, body.hide-hud #hints, body.hide-hud #controlbar { display: none; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Block Dodger: move the paddle left and right to dodge falling blocks and catch coins"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
+<div id="viewport">
+  <div id="stage">
+    <canvas id="pitch" width="1280" height="720" aria-label="NINETY: a top-down arcade soccer match. You control the Ridgeway Rovers. Move with W A S D or the arrow keys, hold Shift to sprint, Space to pass, hold J or the left mouse button to shoot, L to slide tackle, Q or Tab to switch player. Press Escape or P to pause."></canvas>
+    <div id="hud">
+      <div id="brand"><span class="mark">NINE<b>TY</b></span><span class="tag">a small soccer epic</span></div>
+
+      <div id="scoreboard" aria-live="polite">
+        <div class="team home">
+          <span class="swatch"></span>
+          <span class="name" id="name-home">Ridgeway Rovers</span>
+          <span class="score" id="score-home">0</span>
+        </div>
+        <div class="clockbox">
+          <strong id="clock">0:00</strong>
+          <span id="half">1st half</span>
+        </div>
+        <div class="team away">
+          <span class="score" id="score-away">0</span>
+          <span class="name" id="name-away">Kestrel Bay</span>
+          <span class="swatch"></span>
+        </div>
+      </div>
+
+      <div id="banner"><strong>GOAL!</strong><span></span></div>
+
+      <div id="controlbar">
+        <span id="controlled-name">Rovers No. 10</span>
+        <span id="controlled-role">ST</span>
+        <span id="stamina"><i></i></span>
+        <span id="stamina-label">stamina</span>
+      </div>
+
+      <div id="hints">
+        <div class="row">
+          <span class="chip"><kbd>WASD</kbd>/<kbd>Arrows</kbd> move</span>
+          <span class="chip"><kbd>Shift</kbd> sprint</span>
+          <span class="chip"><kbd>Q</kbd>/<kbd>Tab</kbd> switch</span>
+        </div>
+        <div class="row">
+          <span class="chip"><kbd>Space</kbd> pass</span>
+          <span class="chip"><kbd>Shift</kbd>+<kbd>Space</kbd> through ball</span>
+          <span class="chip">double-tap <kbd>Space</kbd> one-two</span>
+        </div>
+        <div class="row">
+          <span class="chip"><kbd>J</kbd>/click shoot (hold)</span>
+          <span class="chip">right-click pass</span>
+          <span class="chip"><kbd>L</kbd> slide</span>
+          <span class="chip"><kbd>Esc</kbd> pause</span>
+        </div>
+      </div>
+
+      <div id="touch">
+        <div id="stick"><i></i></div>
+        <button class="touchbtn pass" data-touch="pass" aria-label="Pass">PASS</button>
+        <button class="touchbtn shoot" data-touch="shoot" aria-label="Shoot">SHOOT</button>
+        <button class="touchbtn slide" data-touch="slide" aria-label="Slide tackle">SLIDE</button>
+      </div>
+
+      <div id="overlay"></div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
